@@ -11,8 +11,6 @@ public import Development.AbelianVarietyTheory.Proofs.InertiaEigenvalues.BlochKa
 public import Development.AbelianVarietyTheory.Proofs.InertiaEigenvalues.CrystallineAndJumps
 public import Development.AbelianVarietyTheory.Proofs.InertiaEigenvalues.ExistsSumOfIsCrys
 public import Development.AbelianVarietyTheory.Proofs.InertiaEigenvalues.FontaineBoundsCrystallineDeRhamConcreteRings
-public import Development.AutomorphicArithmetic.IntegralCasts.CapelliIdentities.PhiMul
-public import Development.AutomorphicArithmetic.IntegralCasts.CapelliIdentities.ImportsMoreExtra
 
 @[expose] public section
 
@@ -36,8 +34,7 @@ theorem eq_zero_of_ctr [FiniteDimensional Q E] (w : E ⊗[Q] B) (h : ∀ μ : E 
   let e := Module.finBasis Q E
   have : ∀ w : E ⊗[Q] B, w = ∑ i, e i ⊗ₜ[Q] ctr B (e.coord i) w := by
     intro w
-    induction w using TensorProduct.induction_on with
-    | zero => simp
+    induction w with
     | tmul v b =>
       conv_lhs => rw [← e.sum_repr v, sum_tmul]
       simp [smul_tmul]
@@ -64,7 +61,7 @@ theorem mem_Dcris {V : Type} [AddCommGroup V] [Module E V] [Module Qp V] [IsScal
 
 theorem sub_sigma_ne_one [CharZero Qp] (e : K₀) : e - PD.σ e ≠ 1 := by
   intro h
-  haveI := PD.finK₀
+  have := PD.finK₀
   have h1 := congrArg (Algebra.trace Qp K₀) h
   have h2 : Algebra.trace Qp K₀ (PD.σ e) = Algebra.trace Qp K₀ e :=
     Algebra.trace_eq_of_algEquiv (AlgEquiv.ofBijective PD.σ PD.σ_bij) e
@@ -74,17 +71,34 @@ theorem sub_sigma_ne_one [CharZero Qp] (e : K₀) : e - PD.σ e ≠ 1 := by
   exact this (by exact_mod_cast h1.symm)
 
 theorem act_mul (κ : G →* Eˣ) (g : G) (x y : E ⊗[Qp] B) :
-    actVB PD (chRep κ) g x * actVB PD (chRep κ⁻¹) g y = actVB PD (chRep (1 : G →* Eˣ)) g (x * y) :=
-  by apply _root_.UpperTheory.Reformulated.B.Qh15.act_mul <;> assumption
+    actVB PD (chRep κ) g x * actVB PD (chRep κ⁻¹) g y = actVB PD (chRep (1 : G →* Eˣ)) g (x * y) := by
+  have hact : ∀ (μ : G →* Eˣ) (a : E) (b : B),
+      actVB PD (chRep μ) g (a ⊗ₜ[Qp] b) = ((μ g : E) * a) ⊗ₜ[Qp] PD.actB g b := fun _ _ _ => rfl
+  induction x with
+  | add x₁ x₂ h₁ h₂ => simp only [map_add (f := _), add_mul, h₁, h₂]
+  | tmul a b =>
+    induction y with
+    | add y₁ y₂ h₁ h₂ => simp only [map_add (f := _), mul_add, h₁, h₂]
+    | tmul c d =>
+      have hu : (κ g : E) * a * ((κ⁻¹ g : E) * c) = ((1 : G →* Eˣ) g : E) * (a * c) := by
+        rw [mul_mul_mul_comm, ← Units.val_mul, MonoidHom.inv_apply, mul_inv_cancel,
+          MonoidHom.one_apply]
+      rw [Algebra.TensorProduct.tmul_mul_tmul, hact, hact, hact,
+        Algebra.TensorProduct.tmul_mul_tmul, hu, map_mul]
 
 theorem phi_mul (x y : E ⊗[Qp] B) :
-    φVB PD (LL := E) (x * y) = φVB PD (LL := E) x * φVB PD (LL := E) y :=
-  by apply _root_.UpperTheory.Reformulated.B.Qf14.phi_mul <;> assumption
+    φVB PD (LL := E) (x * y) = φVB PD (LL := E) x * φVB PD (LL := E) y := by
+  have h : ∀ z : E ⊗[Qp] B,
+      φVB PD (LL := E) (V := E) z = Algebra.TensorProduct.map (AlgHom.id E E) PD.φ z := by
+    intro z
+    induction z with
+    | tmul a b => rfl
+    | add a b ha hb => rw [map_add (f := _), map_add (f := _), ha, hb]
+  exact (h (x * y)).trans ((map_mul _ x y).trans (congrArg₂ (· * ·) (h x).symm (h y).symm))
 
 theorem ctr_act (μ : E →ₗ[Qp] Qp) (g : G) (x : E ⊗[Qp] B) :
     ctr B μ (actVB PD (chRep (1 : G →* Eˣ)) g x) = PD.actB g (ctr B μ x) := by
-  induction x using TensorProduct.induction_on with
-  | zero => simp
+  induction x with
   | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
   | tmul v b =>
     have : PD.actB g (μ v • b) = μ v • PD.actB g b := ((PD.actB g).toLinearMap.restrictScalars Qp).map_smul _ _
@@ -92,30 +106,26 @@ theorem ctr_act (μ : E →ₗ[Qp] Qp) (g : G) (x : E ⊗[Qp] B) :
 
 theorem ctr_phi (μ : E →ₗ[Qp] Qp) (x : E ⊗[Qp] B) :
     ctr B μ (φVB PD (LL := E) x) = PD.φ (ctr B μ x) := by
-  induction x using TensorProduct.induction_on with
-  | zero => simp
+  induction x with
   | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
   | tmul v b => simp [φVB]
 
 theorem ctr_mul (μ : E →ₗ[Qp] Qp) (b : B) (x : E ⊗[Qp] B) :
     ctr B μ (x * ((1 : E) ⊗ₜ[Qp] b)) = ctr B μ x * b := by
-  induction x using TensorProduct.induction_on with
-  | zero => simp
+  induction x with
   | add x x' hx hx' => simp only [map_add (f := _), add_mul, hx, hx']
   | tmul v b => simp
 
 theorem mulLeft_eq (b : B) (x : E ⊗[Qp] B) :
     AlgebraTensorModule.map (LinearMap.id : E →ₗ[E] E) (LinearMap.mulLeft Qp b) x = x * ((1 : E) ⊗ₜ[Qp] b) := by
-  induction x using TensorProduct.induction_on with
-  | zero => simp
+  induction x with
   | add x x' hx hx' => simp only [map_add (f := _), add_mul, hx, hx']
   | tmul v b => simp [mul_comm]
 
 theorem galois_action_mul_unramified (κ : G →* Eˣ) (g : G) (c : K₀) (y : E ⊗[Qp] B) :
     actVB PD (chRep κ) g (y * ((1 : E) ⊗ₜ[Qp] algebraMap K₀ B c)) =
       actVB PD (chRep κ) g y * ((1 : E) ⊗ₜ[Qp] algebraMap K₀ B c) := by
-  induction y using TensorProduct.induction_on with
-  | zero => simp
+  induction y with
   | add x x' hx hx' => simp only [map_add (f := _), add_mul, hx, hx']
   | tmul v b => simp [actVB, chRep]
 
@@ -202,7 +212,7 @@ theorem FilT_eq (K : FinExt l) (a : ℤ) : FilT E V a = FilV ((PP l).PD K) (LL :
   rw [this]
 
 theorem isOpenEmbedding_GK (K : FinExt l) : IsOpenEmbedding (GK K).subtype := by
-  haveI := K.2
+  have := K.2
   exact (IntermediateField.fixingSubgroup_isOpen K.1).isOpenEmbedding_subtypeVal
 
 theorem iota_mem (K : FinExt l) (ρ : Representation E ↥(GK K) V) {y : V ⊗[ℚ_[l]] Bcr l}
@@ -211,8 +221,7 @@ theorem iota_mem (K : FinExt l) (ρ : Representation E ↥(GK K) V) {y : V ⊗[�
   have h : ∀ g (y : V ⊗[ℚ_[l]] Bcr l), actVdR ((PP l).PD K) ρ g (ιV ((PP l).PD K) (LL := E) (V := V) y) =
       ιV ((PP l).PD K) (LL := E) (V := V) (actVB ((PP l).PD K) ρ g y) := by
     intro g y
-    induction y using TensorProduct.induction_on with
-    | zero => simp
+    induction y with
     | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
     | tmul v b => simp [actVdR, actVB, ιV, ((PP l).PD K).ι_comm]
   simp only [DdR, Submodule.mem_iInf, LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.id_apply, sub_eq_zero]
@@ -222,8 +231,7 @@ theorem iota_mem (K : FinExt l) (ρ : Representation E ↥(GK K) V) {y : V ⊗[�
 theorem ctr_mem_Fil (K : FinExt l) (a : ℤ) (μ : V →ₗ[ℚ_[l]] ℚ_[l]) {y : V ⊗[ℚ_[l]] Bdr l}
     (hy : y ∈ FilV ((PP l).PD K) (LL := E) (V := V) a) : ctr (Bdr l) μ y ∈ ((PP l).PD K).Fil a := by
   obtain ⟨z, rfl⟩ := hy
-  induction z using TensorProduct.induction_on with
-  | zero => simp
+  induction z with
   | add x x' hx hx' => rw [map_add (f := _), map_add (f := _)]; exact Submodule.add_mem _ hx hx'
   | tmul v b =>
     simp only [AlgebraTensorModule.map_tmul, ctr_tmul]
@@ -235,8 +243,7 @@ theorem surj_of_inj (K : FinExt l) (ρ : Representation E ↥(GK K) V)
   have hc : ∀ g (y : V ⊗[ℚ_[l]] Bcr l), actVB ((PP l).PD K) ρ g (φVB ((PP l).PD K) (LL := E) y) =
       φVB ((PP l).PD K) (LL := E) (actVB ((PP l).PD K) ρ g y) := by
     intro g y
-    induction y using TensorProduct.induction_on with
-    | zero => simp
+    induction y with
     | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
     | tmul v b => simp [actVB, φVB, ((PP l).PD K).φ_comm]
   have hm : ∀ y ∈ Dcris ((PP l).PD K) ρ,
@@ -290,9 +297,9 @@ theorem noFix_char_field (K : FinExt l) (κ : ↥(GK K) →* Eˣ) (hκ : Continu
   have hfil := ((charFil _ (isOpenEmbedding_GK K) κ⁻¹ hκ' (-w)
     ⟨⊤, isOpen_univ, fun g _ hg => hinv g hg⟩).2 1).1 (by omega)
   rw [FilD, Ddr_eq, FilT_eq K, inf_eq_left] at hfil
-  haveI : IsDomain (PP l).R.B := GlobalTheory.RegularRing.isDomain_of_tied T K
-  haveI : Module.Finite E ↥(Dcris ((PP l).PD K) (chRep κ⁻¹)) := by
-    haveI := ((PP l).PD K).finK₀
+  have : IsDomain (PP l).R.B := GlobalTheory.RegularRing.isDomain_of_tied T K
+  have : Module.Finite E ↥(Dcris ((PP l).PD K) (chRep κ⁻¹)) := by
+    have := ((PP l).PD K).finK₀
     apply Module.finite_of_finrank_pos
     rw [hcr]
     exact Nat.mul_pos finrank_pos finrank_pos
@@ -422,8 +429,7 @@ theorem noFix_of_filt (φ : G →* GQ l) (ρ : Representation E G V) (S : Set (G
         simp [M, actC, chRep, heq g v hv]
       have hMφ : ∀ y, phC E E (M y) = M (phC E V y) := by
         intro y
-        induction y using TensorProduct.induction_on with
-        | zero => simp
+        induction y with
         | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
         | tmul v b => simp [phC, M]
       have hM0 : M z = 0 := hS κ hκ ⟨μ, x, hκx⟩ _ (fun g => by rw [hM g z hz, hinv]) (by rw [hMφ, hφ])
@@ -435,8 +441,7 @@ theorem noFix_of_filt (φ : G →* GQ l) (ρ : Representation E G V) (S : Set (G
       simpa [hM0] using this
   intro x
   refine key n le_rfl x ?_
-  induction x using TensorProduct.induction_on with
-  | zero => exact zero_mem _
+  induction x with
   | add x x' hx hx' => exact add_mem hx hx'
   | tmul v b => exact Submodule.subset_span ⟨v, by simp [hn], b, rfl⟩
 
@@ -450,10 +455,10 @@ theorem noFix_quot {l : ℕ} [Fact l.Prime] {G : Type} [Group G] [TopologicalSpa
     [IsScalarTower ℚ_[l] E V'] (ρ : Representation E G V) (ρ' : Representation E G V')
     (hc : ReciprocityTheory.Gal.ContAction ρ) (h : FiltBy ρ {κ | ∃ w : ℤ, 1 ≤ w ∧ HasWeight φ κ w}) (f : V →ₗ[E] V')
     (hf : ∀ g x, f (ρ g x) = ρ' g (f x)) (hs : Function.Surjective f) : NoFix φ ρ' := by
-  letI : TopologicalSpace E := moduleTopology ℚ_[l] E
-  haveI : IsModuleTopology ℚ_[l] E := ⟨rfl⟩
-  haveI : IsTopologicalRing E := IsModuleTopology.isTopologicalRing ℚ_[l] E
-  haveI : ContinuousSMul ℚ_[l] E := IsModuleTopology.toContinuousSMul ℚ_[l] E
+  let : TopologicalSpace E := moduleTopology ℚ_[l] E
+  have : IsModuleTopology ℚ_[l] E := ⟨rfl⟩
+  have : IsTopologicalRing E := IsModuleTopology.isTopologicalRing ℚ_[l] E
+  have : ContinuousSMul ℚ_[l] E := IsModuleTopology.toContinuousSMul ℚ_[l] E
   refine noFix_of_filt φ ρ' _ (filtBy_of_surjective f hf hs h) ?_
   rintro κ ⟨w, hw, hκ⟩ ⟨μ, v, hv⟩
   obtain ⟨v, rfl⟩ := hs v
@@ -475,19 +480,19 @@ theorem lift_dR {l : ℕ} [Fact l.Prime] {P : LocPrime l} {AI : LocAinf l P} (T 
     IsDR (P.PD K) ρ' ∧ ∀ y ∈ DdR (P.PD K) ρ', ∃ x ∈ DdR (P.PD K) ρ,
         AlgebraTensorModule.map f (LinearMap.id : P.R.BdR →ₗ[ℚ_[l]] P.R.BdR) x = y := by
   let L : FinExt l := ⟨⊥, inferInstance⟩
-  letI : Algebra ↥L.1 LL :=
+  let : Algebra ↥L.1 LL :=
     ((algebraMap ℚ_[l] LL).comp (IntermediateField.botEquiv ℚ_[l] (Om l)).toRingEquiv.toRingHom).toAlgebra
-  haveI : IsScalarTower ℚ_[l] ↥L.1 LL := IsScalarTower.of_algebraMap_eq fun x =>
+  have : IsScalarTower ℚ_[l] ↥L.1 LL := IsScalarTower.of_algebraMap_eq fun x =>
     (congrArg (algebraMap ℚ_[l] LL) ((IntermediateField.botEquiv ℚ_[l] (Om l)).commutes x)).symm
-  haveI : FiniteDimensional ↥L.1 LL := Module.Finite.of_restrictScalars_finite ℚ_[l] _ _
-  letI : Module ↥L.1 V := Module.compHom V (algebraMap ↥L.1 LL)
-  letI : Module ↥L.1 V' := Module.compHom V' (algebraMap ↥L.1 LL)
-  haveI : IsScalarTower ↥L.1 LL V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
-  haveI : IsScalarTower ↥L.1 LL V' := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
-  haveI : IsScalarTower ℚ_[l] ↥L.1 V := IsScalarTower.to₁₂₄ ℚ_[l] ↥L.1 LL V
-  haveI : IsScalarTower ℚ_[l] ↥L.1 V' := IsScalarTower.to₁₂₄ ℚ_[l] ↥L.1 LL V'
-  haveI : FiniteDimensional ↥L.1 V := Module.Finite.trans LL V
-  haveI : FiniteDimensional ↥L.1 V' := Module.Finite.trans LL V'
+  have : FiniteDimensional ↥L.1 LL := Module.Finite.of_restrictScalars_finite ℚ_[l] _ _
+  let : Module ↥L.1 V := Module.compHom V (algebraMap ↥L.1 LL)
+  let : Module ↥L.1 V' := Module.compHom V' (algebraMap ↥L.1 LL)
+  have : IsScalarTower ↥L.1 LL V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
+  have : IsScalarTower ↥L.1 LL V' := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
+  have : IsScalarTower ℚ_[l] ↥L.1 V := IsScalarTower.to₁₂₄ ℚ_[l] ↥L.1 LL V
+  have : IsScalarTower ℚ_[l] ↥L.1 V' := IsScalarTower.to₁₂₄ ℚ_[l] ↥L.1 LL V'
+  have : FiniteDimensional ↥L.1 V := Module.Finite.trans LL V
+  have : FiniteDimensional ↥L.1 V' := Module.Finite.trans LL V'
   have hd : IsDR (P.PD K) (res ↥L.1 ρ) := by
     unfold IsDR at h ⊢
     rw [DdR_res]
@@ -516,16 +521,15 @@ theorem exists_fixed (hc : ∀ x, Continuous fun g => ρ g x) (hn : NoFix (GK K)
     ∃ x : V ⊗[ℚ_[l]] Bcr l, φVB ((PP l).PD K) (LL := ℚ_[l]) x = x ∧
       ∀ g, c g ⊗ₜ[ℚ_[l]] (1 : Bcr l) = actVB ((PP l).PD K) ρ g x - x := by
   obtain ⟨T⟩ := tiedP l
-  letI : Module ℤ_[l] V := Module.compHom V (algebraMap ℤ_[l] ℚ_[l])
-  haveI : IsScalarTower ℤ_[l] ℚ_[l] V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
-  haveI : Module.Finite ℚ_[l] ↥(Dcris ((PP l).PD K) ρ) :=
+  let : Module ℤ_[l] V := Module.compHom V (algebraMap ℤ_[l] ℚ_[l])
+  have : IsScalarTower ℤ_[l] ℚ_[l] V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
+  have : Module.Finite ℚ_[l] ↥(Dcris ((PP l).PD K) ρ) :=
     (GlobalTheory.Per.FontaineTied.fontCore_all_of_tied l _ _ T K ℚ_[l] ℤ_[l] GlobalTheory.Published.BlochKato.goodO_padicInt
       { V := V, ρ := ρ, cont := hc }).1.1
   have hcm : ∀ g (y : V ⊗[ℚ_[l]] Bcr l), actVB ((PP l).PD K) ρ g (φVB ((PP l).PD K) (LL := ℚ_[l]) y) =
       φVB ((PP l).PD K) (LL := ℚ_[l]) (actVB ((PP l).PD K) ρ g y) := by
     intro g y
-    induction y using TensorProduct.induction_on with
-    | zero => simp
+    induction y with
     | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
     | tmul v b => simp [actVB, φVB, ((PP l).PD K).φ_comm]
   have hd : x - φVB ((PP l).PD K) (LL := ℚ_[l]) x ∈ Dcris ((PP l).PD K) ρ := by
@@ -550,10 +554,10 @@ theorem core_surj (hc : ∀ x, Continuous fun g => ρ g x) (hc' : ∀ x, Continu
     ∃ c ∈ Formalism.WeaklyAdmissibleFiltrations.finiteCocycles ((PP l).PD K) ρ, ∃ v, ∀ g, f (c g) - c' g = ρ' g v - v := by
   obtain ⟨T⟩ := tiedP l
   obtain ⟨x', hφ, hx'⟩ := exists_fixed K ρ' hc' hn c' x' hx'
-  letI : Module ℤ_[l] V := Module.compHom V (algebraMap ℤ_[l] ℚ_[l])
-  haveI : IsScalarTower ℤ_[l] ℚ_[l] V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
-  letI : Module ℤ_[l] V' := Module.compHom V' (algebraMap ℤ_[l] ℚ_[l])
-  haveI : IsScalarTower ℤ_[l] ℚ_[l] V' := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
+  let : Module ℤ_[l] V := Module.compHom V (algebraMap ℤ_[l] ℚ_[l])
+  have : IsScalarTower ℤ_[l] ℚ_[l] V := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
+  let : Module ℤ_[l] V' := Module.compHom V' (algebraMap ℤ_[l] ℚ_[l])
+  have : IsScalarTower ℤ_[l] ℚ_[l] V' := IsScalarTower.of_algebraMap_smul fun _ _ => rfl
   obtain ⟨hdr', hl2⟩ := lift_dR T K ℚ_[l] ρ ρ' f hf hs hdr
   obtain ⟨-, d₂', hd2, hfil⟩ := GlobalTheory.T.crystalline_coboundary_lift l _ _ T K ℚ_[l] ℤ_[l] GlobalTheory.Published.BlochKato.goodO_padicInt
     { V := V', ρ := ρ', cont := hc' } hdr' c' x' hx'
@@ -618,8 +622,7 @@ theorem tr_apply (g : ↥(GK K)) (v : V) : tr e ρ g v = ρ (e.symm g) v := rfl
 theorem actC_tr (g : G) (x : V ⊗[ℚ_[l]] Bcr l) :
     actC ((GK K).subtype.comp e.toMonoidHom) ρ g x = actVB ((PP l).PD K) (tr e ρ) (e g) x := by
   rw [← actC_eq]
-  induction x using TensorProduct.induction_on with
-  | zero => simp
+  induction x with
   | add x x' hx hx' => simp only [map_add (f := _), hx, hx']
   | tmul v b => simp [actC, tr_apply]
 
@@ -644,11 +647,11 @@ end UpperTheory.V.Loc.PosPhi
 
 open UpperTheory.V.Loc.PosPhi in
 theorem UpperTheory.V.Loc.posExact :
-    LocalPublishedTheorems → ∀ {l : ℕ} [Fact l.Prime] {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] (φ : G →* GQ l) (hφ : IsOpenEmbedding φ) {E : Type} [Field E] [Algebra ℚ_[l] E] [FiniteDimensional ℚ_[l] E] [Algebra ℤ_[l] E] [IsScalarTower ℤ_[l] ℚ_[l] E] {V : Type} [AddCommGroup V] [Module E V] [Module ℚ_[l] V] [IsScalarTower ℚ_[l] E V] [FiniteDimensional ℚ_[l] V] [TopologicalSpace V] [IsModuleTopology ℚ_[l] V] [IsTopologicalAddGroup V] [ContinuousConstSMul E V] {V' : Type} [AddCommGroup V'] [Module E V'] [Module ℚ_[l] V'] [IsScalarTower ℚ_[l] E V'] [FiniteDimensional ℚ_[l] V'] [TopologicalSpace V'] [IsModuleTopology ℚ_[l] V'] [IsTopologicalAddGroup V'] [ContinuousConstSMul E V'] (ρ : Representation E G V) (ρ' : Representation E G V'), ContAction ρ → ContAction ρ' → Positive φ ρ → ∀ f : V →ₗ[E] V', (∀ g x, f (ρ g x) = ρ' g (f x)) → (Function.Surjective f → ∀ c' ∈ UpperTheory.V.Loc.finiteCocycles φ ρ', ∃ c ∈ UpperTheory.V.Loc.finiteCocycles φ ρ, (fun g => f (c g)) = c') ∧ (Function.Injective f → Positive φ ρ' → ∀ c ∈ Z1 ρ, (fun g => f (c g)) ∈ UpperTheory.V.Loc.finiteCocycles φ ρ' → c ∈ UpperTheory.V.Loc.finiteCocycles φ ρ) := by
+    LocalPublishedTheorems → ∀ {l : ℕ} [Fact l.Prime] {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] (φ : G →* GQ l) (_ : IsOpenEmbedding φ) {E : Type} [Field E] [Algebra ℚ_[l] E] [FiniteDimensional ℚ_[l] E] [Algebra ℤ_[l] E] [IsScalarTower ℤ_[l] ℚ_[l] E] {V : Type} [AddCommGroup V] [Module E V] [Module ℚ_[l] V] [IsScalarTower ℚ_[l] E V] [FiniteDimensional ℚ_[l] V] [TopologicalSpace V] [IsModuleTopology ℚ_[l] V] [IsTopologicalAddGroup V] [ContinuousConstSMul E V] {V' : Type} [AddCommGroup V'] [Module E V'] [Module ℚ_[l] V'] [IsScalarTower ℚ_[l] E V'] [FiniteDimensional ℚ_[l] V'] [TopologicalSpace V'] [IsModuleTopology ℚ_[l] V'] [IsTopologicalAddGroup V'] [ContinuousConstSMul E V'] (ρ : Representation E G V) (ρ' : Representation E G V'), ContAction ρ → ContAction ρ' → Positive φ ρ → ∀ f : V →ₗ[E] V', (∀ g x, f (ρ g x) = ρ' g (f x)) → (Function.Surjective f → ∀ c' ∈ UpperTheory.V.Loc.finiteCocycles φ ρ', ∃ c ∈ UpperTheory.V.Loc.finiteCocycles φ ρ, (fun g => f (c g)) = c') ∧ (Function.Injective f → Positive φ ρ' → ∀ c ∈ Z1 ρ, (fun g => f (c g)) ∈ UpperTheory.V.Loc.finiteCocycles φ ρ' → c ∈ UpperTheory.V.Loc.finiteCocycles φ ρ) := by
   intro _ l _ G _ _ _ φ hφ E _ _ _ _ _ V _ _ _ _ _ _ _ _ _ V' _ _ _ _ _ _ _ _ _ ρ ρ' hc hc' hpos f hf
   obtain ⟨K, e, he, he', rfl, -⟩ := openField φ hφ
-  haveI : ContinuousSMul ℚ_[l] V := IsModuleTopology.toContinuousSMul ℚ_[l] V
-  haveI : ContinuousSMul ℚ_[l] V' := IsModuleTopology.toContinuousSMul ℚ_[l] V'
+  have : ContinuousSMul ℚ_[l] V := IsModuleTopology.toContinuousSMul ℚ_[l] V
+  have : ContinuousSMul ℚ_[l] V' := IsModuleTopology.toContinuousSMul ℚ_[l] V'
   have hk : ∀ x, Continuous fun g => tr e ρ g x := fun x => hc.comp (he'.prodMk continuous_const)
   have hk' : ∀ x, Continuous fun g => tr e ρ' g x := fun x => hc'.comp (he'.prodMk continuous_const)
   constructor
