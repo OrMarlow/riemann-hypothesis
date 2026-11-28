@@ -3,7 +3,6 @@ module
 public import Mathlib
 public import Development.AbelianVarietyTheory.Proofs.SatakeParameters.IsIdemOfAlgebraMap
 public import Development.AbelianVarietyTheory.Proofs.AdelicLatticeProofs.ExistsIntegralSplitIdempotentOverTwo
-public import Development.AutomorphicArithmetic.IntegralCasts.CapelliIdentities.MulMemIntA
 
 @[expose] public section
 
@@ -19,9 +18,24 @@ variable (F E : Type) [Field F] [NumberField F] [Field E] [NumberField E] [Algeb
 theorem one_mem_intAf : (1 : Formalism.MainNotions.GlobalTheoryTheory.GenusMassVolumes.Af F) ∈ Formalism.MainNotions.StandardLattice.intAf F := fun v => by
   rw [map_one]; exact one_mem _
 
+omit [NumberField E] in
 theorem mul_mem_intA {x y : Formalism.MainNotions.GlobalTheoryTheory.GenusMassVolumes.Af F ⊗[F] E} (hx : x ∈ GlobalTheory.PlaceComp.intA F E)
-    (hy : y ∈ GlobalTheory.PlaceComp.intA F E) : x * y ∈ GlobalTheory.PlaceComp.intA F E :=
-  by apply _root_.UpperTheory.Reformulated.B.Uc13.mul_mem_intA <;> assumption
+    (hy : y ∈ GlobalTheory.PlaceComp.intA F E) : x * y ∈ GlobalTheory.PlaceComp.intA F E := by
+  unfold GlobalTheory.PlaceComp.intA at *
+  induction hx, hy using AddSubgroup.closure_induction₂ with
+  | mem x y hx hy =>
+    obtain ⟨a, ha, s, rfl⟩ := hx
+    obtain ⟨b, hb, t, rfl⟩ := hy
+    refine AddSubgroup.subset_closure
+      ⟨a * b, fun v => by rw [map_mul]; exact mul_mem (ha v) (hb v), s * t, ?_⟩
+    rw [Algebra.TensorProduct.tmul_mul_tmul]
+    rfl
+  | zero_left x hx => rw [zero_mul]; exact zero_mem _
+  | zero_right x hx => rw [mul_zero]; exact zero_mem _
+  | add_left x y z hx hy hz h1 h2 => rw [add_mul]; exact add_mem h1 h2
+  | add_right y z x hy hz hx h1 h2 => rw [mul_add]; exact add_mem h1 h2
+  | neg_left x y hx hy h => rw [neg_mul]; exact neg_mem h
+  | neg_right x y hx hy h => rw [mul_neg]; exact neg_mem h
 
 end GlobalTheory.OrdLift
 
