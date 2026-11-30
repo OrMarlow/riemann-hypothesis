@@ -6,7 +6,6 @@ public import ReciprocityTheory.ReductiveGroups.DiscreteSeries.DiscreteSeriesExi
 public import ReciprocityTheory.ReductiveGroups.DiscreteSeries.DiscreteSeriesExistence.BridgeExpK
 public import ReciprocityTheory.ReductiveGroups.DiscreteSeries.DiscreteSeriesExistence.InfCharDataA
 public import ReciprocityTheory.ReductiveGroups.DiscreteSeries.AnalyticVectors.Unitary
-public import Development.AutomorphicArithmetic.IntegralCasts.CapelliIdentities.ComplexNormedInstanceCompat
 
 @[expose] public section
 
@@ -21,8 +20,40 @@ open ReciprocityTheory.ChartRestriction.DS
 theorem hloweq_transfer {n : ℕ} {ε : Fin n → Bool} {Λ : Fin n → ℝ} (A : L2 ε →ₗ[ℂ] L2 ε)
     (hAK : ∀ k ∈ Kset ε, ∀ x, A (rreg ε k x) = rreg ε k (A x)) {S : Submodule ℂ (L2 ε)}
     (hinj : ∀ w ∈ S, A w = 0 → w = 0) (hS : Formalism.MainNotions.S.IsKTypeOf ε (rreg ε) Λ S) :
-    Formalism.MainNotions.S.IsKTypeOf ε (rreg ε) Λ (S.map A) :=
-  _root_.UpperTheory.Reformulated.B.Re3.hloweq_transfer A hAK hinj hS
+    Formalism.MainNotions.S.IsKTypeOf ε (rreg ε) Λ (S.map A) := by
+  obtain ⟨hfd, hst, hirr, ⟨v, hvS, hv0, hvw⟩, hdom⟩ := hS
+  refine ⟨inferInstance, ?_, ?_, ?_, ?_⟩
+  · rintro g hg _ ⟨w, hw, rfl⟩
+    exact ⟨rreg ε g w, hst g hg w hw, hAK g hg w⟩
+  · intro S' hS' hst'
+    have hT : Formalism.MainNotions.S.IsKStableOn ε (rreg ε) (S ⊓ Submodule.comap A S') := by
+      intro g hg w hw
+      refine ⟨hst g hg w hw.1, ?_⟩
+      show A (rreg ε g w) ∈ S'
+      rw [hAK g hg w]
+      exact hst' g hg _ hw.2
+    rcases hirr _ inf_le_left hT with h | h
+    · left
+      rw [eq_bot_iff]
+      intro x hx
+      obtain ⟨w, hw, rfl⟩ := hS' hx
+      have hw0 : w ∈ S ⊓ Submodule.comap A S' := ⟨hw, hx⟩
+      rw [h, Submodule.mem_bot] at hw0
+      simp [hw0]
+    · right
+      refine le_antisymm hS' ?_
+      rintro _ ⟨w, hw, rfl⟩
+      have hw1 : w ∈ S ⊓ Submodule.comap A S' := by rw [h]; exact hw
+      exact hw1.2
+  · refine ⟨A v, ⟨v, hvS, rfl⟩, fun h => hv0 (hinj v hvS h), ?_⟩
+    intro θ hθ
+    rw [← hAK _ hθ, hvw θ hθ, map_smul]
+  · rintro μ _ ⟨w, hw, rfl⟩ hw0 hwt
+    refine hdom μ w hw (fun h => hw0 (by simp [h])) ?_
+    intro θ hθ
+    apply sub_eq_zero.mp
+    apply hinj _ (S.sub_mem (hst _ hθ w hw) (S.smul_mem _ hw))
+    rw [map_sub, map_smul, hAK _ hθ, hwt θ hθ, sub_self]
 
 theorem hloweq_brIdx {n : ℕ} (c : Fin n → Fin n → ℕ) :
     brIdxSum (∑ a, ∑ b, (c a b : ℝ) • Formalism.REAL.root a b) =
@@ -101,8 +132,8 @@ theorem hilbert_lowest_weight_of_inputs : StepStable → StepMoll → StepWtSpan
       rcases hVK.2.2.1 S hle hSK.2.1 with h' | h'
       · exact hS0 h'
       · exact hne h'
-  haveI : FiniteDimensional ℂ S := hSK.1
-  haveI : FiniteDimensional ℂ (V1 ε Ψ) := hVK.1
+  have : FiniteDimensional ℂ S := hSK.1
+  have : FiniteDimensional ℂ (V1 ε Ψ) := hVK.1
   have hW0fin : FiniteDimensional ℂ (S ⊔ V1 ε Ψ : Submodule ℂ (L2 ε)) := inferInstance
   have hW0K : Formalism.MainNotions.S.IsKStableOn ε (rreg ε) (S ⊔ V1 ε Ψ) := by
     intro g hg v hv
@@ -198,7 +229,7 @@ theorem hilbert_lowest_weight_of_inputs : StepStable → StepMoll → StepWtSpan
     rw [h] at hm
     exact hy0 (Submodule.coe_eq_zero.1 ((Submodule.mem_bot ℂ).1 hm))
   have hLLfin : FiniteDimensional ℂ (L.map (smD ε (rreg ε)).subtype) := by
-    haveI := hL.1
+    have := hL.1
     exact Module.Finite.map L _
   obtain ⟨x₀, hx₀L, hx₀⟩ := h1 _ hLLle hLLK hLL0
   have he' : e.comp (Submodule.inclusion hLLle) ≠ 0 := by
