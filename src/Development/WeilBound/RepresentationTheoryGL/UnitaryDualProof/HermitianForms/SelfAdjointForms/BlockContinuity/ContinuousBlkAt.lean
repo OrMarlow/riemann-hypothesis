@@ -1,7 +1,6 @@
 module
 
 public import Development.WeilBound.RepresentationTheoryGL.UnitaryDualProof.HermitianForms.SelfAdjointForms.FixK
-public import Development.AutomorphicArithmetic.IntegralCasts.CapelliIdentities.BlockHomomorphism
 
 @[expose] public section
 
@@ -35,12 +34,7 @@ theorem exists_lat (m : ℕ) : ∃ A₀ : AddSubgroup (Fin (m + 1) → k), IsLat
       simp [AddSubgroup.mem_pi]
     rw [e]
     exact isCompact_univ_pi fun _ => hc
-  · have ho : IsOpen ((𝒪[k] : Set k)) := by
-      first
-        | exact IsValuativeTopology.isOpen_integer
-        | exact Valuation.isOpen_integer _
-        | exact (valuation k).isOpen_integer
-        | exact isOpen_integer
+  · have ho : IsOpen ((𝒪[k] : Set k)) := (valuation k).isOpen_integer
     have e : ((AddSubgroup.pi Set.univ fun _ : Fin (m + 1) => (𝒪[k]).toAddSubgroup :
         AddSubgroup (Fin (m + 1) → k)) : Set (Fin (m + 1) → k)) = Set.univ.pi fun _ => (𝒪[k] : Set k) := by
       ext x
@@ -55,9 +49,14 @@ variable {ψ : AddChar k Circle} {m N : ℕ} {h : m + 2 ≤ N} {V : Type} [AddCo
 
 theorem exists_fixK (hπ : IsSmooth π) (v w : V) :
     ∃ K : Subgroup (GL (Fin (m + 1)) k), IsOpen (K : Set (GL (Fin (m + 1)) k)) ∧
-      FixK (by omega) π K v ∧ FixK (by omega) π K w :=
-  by apply _root_.UpperTheory.Reformulated.B.BlockHomomorphism.exists_fixK <;> assumption
+      FixK (by omega) π K v ∧ FixK (by omega) π K w := by
+  let _ : MulAction (GL (Fin N) k) V := MulAction.compHom V π
+  exact ⟨(MulAction.stabilizer (GL (Fin N) k) v ⊓ MulAction.stabilizer (GL (Fin N) k) w).comap
+      (blkAt k (m + 1) N (by omega)),
+    ((hπ v).inter (hπ w)).preimage (continuous_blkAt (m + 1) N (by omega)),
+    fun _ hg => hg.1, fun _ hg => hg.2⟩
 
+omit [ValuativeRel k] [IsNonarchimedeanLocalField k] in
 theorem avg_adj (hherm : ∀ v w, B w v = starRingEnd ℂ (B v w))
     (hsa : ∀ (ξ : Fin (m + 1) → k) (A : AddSubgroup (Fin (m + 1) → k)), IsLat A → ∀ v w,
       B (avg ψ h π ξ A v) w = B (avg ψ h π ξ A v) (avg ψ h π ξ A w))
